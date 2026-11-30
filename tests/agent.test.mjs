@@ -277,3 +277,53 @@ test('title and DOI search can watch a paper and schedule checks without a topic
   assert.ok(state.runs.some(run => run.trigger === 'schedule' && run.status === 'completed'));
   assert.ok(state.notices.some(notice => notice.doi === original && notice.type === 'retraction'));
 });
+
+test('sleep drops queued work, survives a restart and wakes exactly once', async t => {
+  const { path } = await setup(t);
+  const dbPath = join(path, 'sleep.sqlite');
+  let entered;
+  const inSearch = new Promise(resolve => { entered = resolve; });
+  const source = { ...offline(), async search(_topic, signal) {
+    entered();
+    await delay(5000, undefined, { signal });
+    return [];
+  } };
+  let app;
+  async function launch(adapter) {
+    app = await createApp({ dbPath, vaultPath: path, source: adapter, bootstrap: false, interval: 100 });
+    await new Promise(resolve => app.server.listen(0, '127.0.0.1', resolve));
+    return 'http://127.0.0.1:' + app.server.address().port;
+  }
+  let base = await launch(source);
+  const post = (route, data = {}) => fetch(base + route, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data),
+  });
+  const state = () => fetch(base + '/api/state').then(response => response.json());
+  try {
+    assert.equal((await post('/api/topics', topic)).status, 201);
+    await inSearch;
+    assert.equal((await post('/api/topics', { name: 'Replication', query: 'replication studies' })).status, 201);
+    assert.deepEqual(await (await post('/api/stop')).json(), { stopping: true, sleeping: true });
+    assert.equal((await post('/api/scan')).status, 409);
+    assert.equal((await post('/api/paper-watches', { doi: original })).status, 409);
+    await delay(240);
+    const asleep = await state();
+    assert.equal(asleep.nextScan, null);
+    assert.deepEqual(asleep.runs.map(run => run.status), ['cancelled']);
+    assert.equal(asleep.papers.length, 0);
+    await app.close();
+    base = await launch(offline());
+    await delay(160);
+    assert.equal((await state()).sleeping, true);
+    assert.match(await (await fetch(base)).text(), /<body class="agent-asleep">/);
+    assert.equal((await state()).runs.length, 1);
+    assert.equal((await (await post('/api/wake')).json()).sleeping, false);
+    await post('/api/wake');
+    for (let i = 0; i < 100 && !(await state()).runs.some(run => run.trigger === 'schedule'); i++) await delay(10);
+    const awake = await state();
+    assert.ok(awake.nextScan);
+    assert.equal(awake.runs.filter(run => run.trigger === 'wake').length, 1);
+    assert.ok(awake.runs.some(run => run.trigger === 'wake' && run.status === 'completed'));
+    assert.ok(awake.runs.some(run => run.trigger === 'schedule'));
+  } finally { await app.close(); }
+});

@@ -7,7 +7,7 @@ export function telegramSender(env = process.env, fetcher = fetch) {
     throw new Error('Telegram alerts need a bot token and a numeric chat ID. See README.');
   }
   const endpoint = 'https://api.telegram.org/bot' + token + '/sendMessage';
-  return async ({ notice, title }) => {
+  return async ({ notice, title }, signal) => {
     const doi = canonicalDoi(notice.noticeDoi);
     if (!doi) return { status: 'failed', message: 'Publisher notice has no valid DOI.' };
     const label = notice.type.replaceAll('_', ' ');
@@ -16,7 +16,7 @@ export function telegramSender(env = process.env, fetcher = fetch) {
       '', 'Open Aftercite to review the affected citation.'].join('\n');
     try {
       const response = await fetcher(endpoint, {
-        method: 'POST', redirect: 'error', signal: AbortSignal.timeout(8000),
+        method: 'POST', redirect: 'error', signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(8000)]) : AbortSignal.timeout(8000),
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ chat_id: chatId, text, link_preview_options: { is_disabled: true } }),
       });

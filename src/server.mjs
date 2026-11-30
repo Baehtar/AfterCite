@@ -12,11 +12,12 @@ import { telegramSender } from './telegram.mjs';
 const root = fileURLToPath(new URL('../', import.meta.url));
 const staticFiles = new Map([
   ['/', ['index.html', 'text/html']], ['/app.js', ['app.js', 'text/javascript']],
+  ['/stop-animation.js', ['stop-animation.js', 'text/javascript']],
   ['/graph.js', ['graph.js', 'text/javascript']], ['/style.css', ['style.css', 'text/css']],
 ]);
 const headers = {
   'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff',
-  'Content-Security-Policy': "default-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'; script-src 'self'; style-src 'self'",
+  'Content-Security-Policy': "default-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:",
   'Referrer-Policy': 'no-referrer',
 };
 function send(res, status, data, type = 'application/json', extra = {}) {
@@ -50,7 +51,8 @@ export async function createApp({
   const senders = Object.entries({ whatsapp: sendWhatsapp, telegram: sendTelegram }).filter(([, sender]) => sender);
   const store = openStore(dbPath, { alertChannels: senders.map(([channel]) => channel) });
   store.recover();
-  if (bootstrap) store.addTopic(validateTopic({ name: 'Hydride superconductivity', query: 'lutetium hydride superconductivity', days: 90 }));
+  let awake = store.isSleeping() ? null : new AbortController();
+  if (bootstrap && awake) store.addTopic(validateTopic({ name: 'Hydride superconductivity', query: 'lutetium hydride superconductivity', days: 90 }));
   const snapshot = live || source ? undefined : JSON.parse(await readFile(resolve(root, 'fixtures/crossref.json'), 'utf8'));
   const adapter = source ?? createSource({ snapshot, email: process.env.CROSSREF_EMAIL });
   const clients = new Set();
@@ -61,23 +63,25 @@ export async function createApp({
   let currentRun;
   let queuedScan;
   let delivery = Promise.resolve();
-  const state = () => ({ ...store.state(), mode: adapter.name, active: agent.active ?? null, nextScan, interval, model: model || null });
+  const state = () => ({ ...store.state(), sleeping: !awake, mode: adapter.name, active: agent.active ?? null, nextScan, interval, model: model || null });
   const broadcast = () => {
     for (const client of clients) client.write('event: change\ndata: {}\n\n');
   };
   const agent = createAgent({ store, vaultPath, getSource: () => adapter, onChange: broadcast, classify: makeLocalClassifier(model) });
   const start = trigger => {
+    if (!awake || closing) return { started: false };
+    const { signal } = awake;
     const job = agent.start(trigger);
     if (job.started) {
       currentRun = job.done;
       job.done.then(() => {
-        if (!closing) {
+        if (!signal.aborted) {
           for (const [channel, sender] of senders) {
-            delivery = delivery.then(() => deliverAlerts(store, channel, sender, () => closing))
+            delivery = delivery.then(() => deliverAlerts(store, channel, sender, signal))
               .then(broadcast).catch(() => console.error('Citation alert queue could not be processed for ' + channel + '.'));
           }
         }
-        if (queuedScan && !closing) {
+        if (queuedScan && awake && !closing) {
           const pendingTrigger = queuedScan;
           queuedScan = undefined;
           start(pendingTrigger);
@@ -86,13 +90,13 @@ export async function createApp({
     }
     return job;
   };
-  function watchAdded(trigger) {
+  function requestScan(trigger) {
     if (agent.active) queuedScan = trigger;
     else start(trigger);
     broadcast();
   }
   function queue() {
-    if (!interval || closing) return;
+    if (!interval || !awake || closing) return;
     nextScan = new Date(Date.now() + interval).toISOString();
     timer = setTimeout(() => {
       queue();
@@ -109,12 +113,15 @@ export async function createApp({
       const { pathname, searchParams } = new URL(req.url, 'http://localhost');
       if (req.method === 'GET' && staticFiles.has(pathname)) {
         const [file, type] = staticFiles.get(pathname);
-        return send(res, 200, await readFile(resolve(root, 'public', file)), type);
+        let page = await readFile(resolve(root, 'public', file));
+        if (pathname === '/' && !awake) page = page.toString('utf8').replace('<body>', '<body class="agent-asleep">');
+        return send(res, 200, page, type);
       }
       if (req.method === 'GET' && pathname === '/api/papers/search') {
+        if (!awake) return send(res, 409, { error: 'Wake the agent before searching.' });
         const query = (searchParams.get('q') ?? '').trim();
         if (query.length < 3 || query.length > 300) return send(res, 400, { error: 'Enter a title or DOI between 3 and 300 characters.' });
-        return send(res, 200, await adapter.findPapers(query, AbortSignal.timeout(15000)));
+        return send(res, 200, await adapter.findPapers(query, AbortSignal.any([awake.signal, AbortSignal.timeout(15000)])));
       }
       if (req.method === 'GET' && pathname === '/api/state') return send(res, 200, state());
       if (req.method === 'GET' && pathname === '/api/events') {
@@ -134,26 +141,54 @@ export async function createApp({
       if (req.method === 'POST') {
         if (req.headers['sec-fetch-site'] === 'cross-site' || req.headers.origin &&
           req.headers.origin !== 'http://' + req.headers.host) return send(res, 403, { error: 'Use the local Aftercite app.' });
+        if (pathname === '/api/stop') {
+          let stopping = false;
+          if (awake) {
+            store.setSleeping(true);
+            const session = awake;
+            awake = null;
+            clearTimeout(timer);
+            nextScan = null;
+            queuedScan = undefined;
+            stopping = agent.stop();
+            session.abort();
+            broadcast();
+          }
+          return send(res, 200, { stopping, sleeping: true });
+        }
+        if (pathname === '/api/wake') {
+          if (!awake) {
+            store.setSleeping(false);
+            awake = new AbortController();
+            queue();
+            requestScan('wake');
+          }
+          return send(res, 200, { sleeping: false });
+        }
+        if (!awake) return send(res, 409, { error: 'The agent is asleep. Press Wake agent to resume.' });
+        const { signal } = awake;
         if (pathname === '/api/scan') {
           const job = start('manual');
           return send(res, job.started ? 202 : 409, { id: job.id, started: job.started });
         }
-        if (pathname === '/api/stop') return send(res, 200, { stopping: agent.stop() });
         if (pathname === '/api/paper-watches') {
           const value = (await body(req))?.doi;
+          signal.throwIfAborted();
           const doi = typeof value === 'string' ? canonicalDoi(value) : '';
           if (!doi || doi.length > 300) return send(res, 400, { error: 'Choose a paper with a valid DOI.' });
           if (store.watchedPapers().some(paper => paper.doi === doi)) return send(res, 200, { doi });
-          const [paper] = await adapter.findPapers(doi, AbortSignal.timeout(15000));
+          const [paper] = await adapter.findPapers(doi, AbortSignal.any([signal, AbortSignal.timeout(15000)]));
+          signal.throwIfAborted();
           if (!paper) return send(res, 404, { error: 'The selected DOI is unavailable from the current source.' });
           const added = store.addPaperWatch(paper);
-          if (added) watchAdded('paper added');
+          if (added) requestScan('paper added');
           return send(res, added ? 201 : 200, { doi });
         }
         if (pathname === '/api/topics') {
           const topic = validateTopic(await body(req));
+          signal.throwIfAborted();
           if (!store.addTopic(topic)) return send(res, 409, { error: 'This search is already being tracked.' });
-          watchAdded('topic added');
+          requestScan('topic added');
           return send(res, 201, topic);
         }
         const review = /^\/api\/reviews\/([a-f0-9]{64})\/resolve$/.exec(pathname);
@@ -179,6 +214,7 @@ export async function createApp({
     server, store, agent,
     async close() {
       closing = true;
+      awake?.abort();
       clearTimeout(timer);
       agent.stop();
       for (const client of clients) client.end();

@@ -106,6 +106,10 @@
       <button class="primary" type="submit">Track topic</button>
     </form>
   </dialog>
+  <dialog id="sleep-screen" aria-label="Agent asleep">
+    <button id="wake" type="button"><svg class="glyph" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v9m-5-7a8 8 0 1 0 10 0"/></svg>Wake agent</button>
+    <p id="wake-error" role="status"></p>
+  </dialog>
   <div id="toast" role="status" hidden></div>
   <script type="module" src="/app.js"></script>
 </body>

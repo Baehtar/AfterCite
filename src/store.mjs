@@ -70,6 +70,10 @@ export function openStore(location, { alertChannels = [] } = {}) {
   }
   return {
     close: () => db.close(),
+    isSleeping: () => one("SELECT value FROM metadata WHERE key='sleeping'")?.value === '1',
+    setSleeping(sleeping) {
+      exec("INSERT OR REPLACE INTO metadata (key, value) VALUES ('sleeping', ?)", sleeping ? '1' : '0');
+    },
     topics: topicList,
     papers: paperList,
     watchedPapers,

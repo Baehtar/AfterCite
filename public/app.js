@@ -1,4 +1,5 @@
 import { buildGraph, mountGraph } from './graph.js';
+import { captureStopFrame, shatterStopFrame } from './stop-animation.js';
 
 const $ = id => document.getElementById(id);
 const descriptions = {
@@ -124,17 +125,46 @@ function mountGlassScene(canvas) {
 const motionPreference = window.matchMedia('(prefers-reduced-motion: reduce)');
 const motionButton = $('glass-motion');
 const playGlass = mountGlassScene($('glass-scene'));
-let backgroundPlaying = false;
-function setBackgroundMotion(playing) {
-  backgroundPlaying = playing;
+const sleepScreen = $('sleep-screen');
+let motionEnabled = !motionPreference.matches;
+let stopping = false;
+let finishFall;
+function syncMotion() {
+  const playing = motionEnabled && !stopping && !document.body.classList.contains('agent-asleep');
   playGlass(playing);
   map.setMotion(playing);
-  motionButton.textContent = playing ? 'Pause animation' : 'Play animation';
+  motionButton.textContent = motionEnabled ? 'Pause animation' : 'Play animation';
 }
-setBackgroundMotion(!motionPreference.matches);
+syncMotion();
 motionButton.hidden = false;
-motionButton.addEventListener('click', () => setBackgroundMotion(!backgroundPlaying));
-motionPreference.addEventListener('change', event => setBackgroundMotion(!event.matches));
+motionButton.onclick = () => { motionEnabled = !motionEnabled; syncMotion(); };
+motionPreference.addEventListener('change', event => { motionEnabled = !event.matches; syncMotion(); });
+
+function showSleepScreen(frame, origin) {
+  if (sleepScreen.open) return;
+  document.body.classList.add('agent-asleep');
+  syncMotion();
+  if ($('topic-dialog').open) $('topic-dialog').close();
+  sleepScreen.classList.toggle('falling', Boolean(frame));
+  sleepScreen.showModal();
+  const ready = () => {
+    finishFall = undefined;
+    sleepScreen.classList.remove('falling');
+    if (sleepScreen.open) $('wake').focus({ preventScroll: true });
+  };
+  if (frame) finishFall = shatterStopFrame(frame, origin, sleepScreen, motionPreference, ready);
+  else ready();
+}
+function closeSleepScreen() {
+  if (!document.body.classList.contains('agent-asleep')) return;
+  sleepScreen.close();
+  finishFall?.();
+  document.body.classList.remove('agent-asleep');
+  $('wake-error').textContent = '';
+  syncMotion();
+  $('stop').focus({ preventScroll: true });
+}
+sleepScreen.addEventListener('cancel', event => event.preventDefault());
 
 function el(tag, text, className) {
   const node = document.createElement(tag);
@@ -417,6 +447,9 @@ function describe(event) {
     (detail.notes !== undefined ? detail.notes + ' notes · ' + detail.references + ' bibliography entries' : '');
 }
 function render() {
+  if (stopping) return;
+  if (state.sleeping) { showSleepScreen(); return; }
+  closeSleepScreen();
   data = buildGraph(state);
   if (selected && !data.nodes.some(node => node.id === selected)) selected = undefined;
   $('paper-total').textContent = state.papers.length;
@@ -438,7 +471,8 @@ function render() {
   $('mode').textContent = state.mode;
   $('schedule').textContent = state.nextScan ? 'Next check ' + date(state.nextScan) : 'Manual scans';
   $('scan').disabled = Boolean(state.active);
-  $('stop').hidden = !state.active;
+  $('stop').hidden = false;
+  $('stop').textContent = state.active ? 'Stop run' : 'Sleep agent';
   $('run-dot').classList.toggle('working', Boolean(state.active));
   const latest = state.runs[0];
   const lastEvent = state.events.at(-1);
@@ -502,7 +536,33 @@ $('scan').onclick = async () => {
   try { await post('/api/scan'); await refresh(); } catch (error) { toast(error.message); }
 };
 $('stop').onclick = async () => {
-  try { await post('/api/stop'); await refresh(); } catch (error) { toast(error.message); }
+  if (stopping) return;
+  stopping = true;
+  $('stop').disabled = true;
+  const bounds = $('stop').getBoundingClientRect();
+  const origin = { x: bounds.left + bounds.width / 2, y: bounds.top + bounds.height / 2 };
+  const requestSleep = post('/api/stop');
+  syncMotion();
+  const capture = motionPreference.matches || document.hidden ? undefined : captureStopFrame().catch(() => undefined);
+  try {
+    const result = await requestSleep;
+    if (!result.sleeping) throw new Error('The agent did not enter sleep. Reload the dashboard and try again.');
+    const frame = capture && await Promise.race([capture, new Promise(resolve => setTimeout(resolve, 450))]);
+    showSleepScreen(frame, origin);
+  } catch (error) { toast(error.message); }
+  finally {
+    stopping = false;
+    $('stop').disabled = false;
+    syncMotion();
+    await refresh();
+  }
+};
+$('wake').onclick = async () => {
+  $('wake').disabled = true;
+  $('wake-error').textContent = '';
+  try { await post('/api/wake'); await refresh(); }
+  catch (error) { $('wake-error').textContent = error.message; }
+  finally { $('wake').disabled = false; }
 };
 $('add-topic').onclick = () => { $('form-error').textContent = ''; $('topic-dialog').showModal(); };
 $('close-dialog').onclick = () => $('topic-dialog').close();

@@ -13,6 +13,7 @@
 
 # Runtime, local vaults, and generated output
 /data/
+/demo/
 /workspace-private/
 /obsidian-export/
 /coverage/

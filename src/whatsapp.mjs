@@ -11,14 +11,14 @@ export function whatsappSender(env = process.env, fetcher = fetch) {
     throw new Error('WhatsApp alerts need valid token, sender ID, opted-in recipient, API version and template settings. See README.');
   }
   const endpoint = 'https://graph.facebook.com/' + version + '/' + phoneId + '/messages';
-  return async ({ notice, title }) => {
+  return async ({ notice, title }, signal) => {
     const doi = canonicalDoi(notice.noticeDoi);
     if (!doi) return { status: 'failed', message: 'Publisher notice has no valid DOI.' };
     const label = notice.type.replaceAll('_', ' ');
     const cleanTitle = title.replace(/\s+/g, ' ').trim().slice(0, 240) || notice.doi;
     try {
       const response = await fetcher(endpoint, {
-        method: 'POST', redirect: 'error', signal: AbortSignal.timeout(8000),
+        method: 'POST', redirect: 'error', signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(8000)]) : AbortSignal.timeout(8000),
         headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
         body: JSON.stringify({ messaging_product: 'whatsapp', to: to.slice(1), type: 'template',
           template: { name: template, language: { code: language }, components: [{ type: 'body',

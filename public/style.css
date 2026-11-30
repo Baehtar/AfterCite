@@ -461,3 +461,46 @@ dialog label input { font-weight: 400; }
 .paper-watch-list h2 { margin-bottom: 8px; }
 .paper-watch-list article a { display: inline-block; margin-right: 14px; }
 .paper-watch-list > div > p { color: var(--muted); font-size: 13px; }
+
+
+body.agent-asleep, html:has(body.agent-asleep) { background: #000; }
+body.agent-asleep > :not(#sleep-screen) { visibility: hidden; }
+#sleep-screen, #sleep-screen::backdrop { background: #000; }
+#sleep-screen {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  overflow: hidden;
+  color: #f5f7fa;
+}
+#sleep-screen[open] { display: grid; place-content: center; justify-items: center; }
+#sleep-screen.falling #wake { visibility: hidden; }
+#wake {
+  display: inline-flex;
+  gap: 11px;
+  align-items: center;
+  padding: 12px 22px;
+  border: 1px solid #696e76;
+  border-radius: 999px;
+  background: #101113;
+  color: inherit;
+  font-weight: 600;
+}
+#wake svg { width: 17px; height: 17px; }
+#wake:hover { border-color: #e1e5ea; }
+#wake:focus-visible { outline: 2px solid #a8ceff; outline-offset: 4px; }
+#wake-error:not(:empty) { margin-top: 14px; max-width: 36ch; text-align: center; }
+#stop-fragments {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
