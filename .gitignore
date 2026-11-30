@@ -1,0 +1,76 @@
+# Secrets and local configuration
+.env
+.env.*
+!/.env.example
+.envrc
+*.pem
+*.key
+*.p12
+*.pfx
+/credentials.json
+/secrets.json
+/secrets/
+
+# Runtime, local vaults, and generated output
+/data/
+/workspace-private/
+/obsidian-export/
+/coverage/
+/dist/
+node_modules/
+*.sqlite
+*.sqlite-*
+*.db
+*.db-*
+*.log
+/IMPLEMENTATION_PLAN.md
+/workspace/notes/*
+!/workspace/notes/Pressure estimates.md
+!/workspace/notes/Replication journal club.md
+
+# Local AI assistant settings, instructions, memory, and chat exports
+.codex/
+.agents/
+.claude/
+.cursor/
+.windsurf/
+.aider/
+.augment/
+.continue/
+.copilot/
+.gemini/
+.github/agents/
+.github/instructions/
+.github/prompts/
+.github/skills/
+.github/copilot-instructions.md
+.opencode/
+.qodo/
+.roo/
+.kilocode/
+.kiro/
+.trae/
+.mcp.json
+.mcp.local.json
+.cursorignore
+.cursorrules
+.windsurfrules
+.claude.json
+.aider*
+AGENTS.md
+AGENTS.override.md
+CLAUDE.md
+CLAUDE.local.md
+GEMINI.md
+AI_CONTEXT.md
+AI_CONTEXT.local.md
+LLM_CONTEXT.md
+CONTEXT.local.md
+PROMPT.md
+PROMPTS.md
+
+# Editor and operating system files
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

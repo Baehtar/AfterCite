@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#edf5fc">
+  <title>Aftercite — Research workspace</title>
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <svg class="icon-definitions" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+    <symbol id="i-brand" viewBox="0 0 24 24"><path d="M12 6.5c-2.2-1.8-5.7-2-9-1v12c3.3-1 6.8-.8 9 1 2.2-1.8 5.7-2 9-1v-12c-3.3-1-6.8-.8-9 1Zm0 0v12M6 9.5h3m6 0h3M6 13h3m6 0h3"/></symbol>
+    <symbol id="i-graph" viewBox="0 0 24 24"><circle cx="6" cy="12" r="2.5"/><circle cx="17.5" cy="5.5" r="2.5"/><circle cx="17.5" cy="18.5" r="2.5"/><path d="m8.2 10.7 7.15-4m-7.15 6.6 7.15 4"/></symbol>
+    <symbol id="i-library" viewBox="0 0 24 24"><path d="M4 5h4v14H4zM10 5h4v14h-4zm6 1 3.5-1.1 4 13.3-3.5 1.1z"/></symbol>
+    <symbol id="i-agenda" viewBox="0 0 24 24"><rect x="4" y="5.5" width="16" height="15" rx="2"/><path d="M8 3.5v4m8-4v4M4 10.5h16M8 15h3m3 0h2"/></symbol>
+    <symbol id="i-review" viewBox="0 0 24 24"><path d="M6.5 4h8L19 8.5V20H5V4h1.5ZM14 4v5h5m-9 5 1.5 1.5L15 12"/></symbol>
+    <symbol id="i-runs" viewBox="0 0 24 24"><path d="M4 7h10m-10 5h16M4 17h8m4-12 2 2 3-3"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+    <symbol id="i-minus" viewBox="0 0 24 24"><path d="M5 12h14"/></symbol>
+    <symbol id="i-fit" viewBox="0 0 24 24"><path d="M9 4H4v5m11-5h5v5M4 15v5h5m11-5v5h-5"/></symbol>
+    <symbol id="i-search" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="5.5"/><path d="m15 15 4 4"/></symbol>
+    <symbol id="i-scan" viewBox="0 0 24 24"><path d="M19.5 8A8 8 0 1 0 20 15M20 4v5h-5"/></symbol>
+    <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M5 12h14m-5-5 5 5-5 5"/></symbol>
+    <symbol id="i-close" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
+  </svg>
+  <header class="masthead">
+    <a class="brand" href="/" aria-label="Aftercite home"><span class="brand-icon"><svg class="glyph" aria-hidden="true"><use href="#i-brand"/></svg></span><span>Aftercite</span></a>
+    <div class="workspace-status">
+      <div class="mode"><i aria-hidden="true"></i><span id="mode">Connecting</span></div>
+      <p id="schedule"></p>
+    </div>
+  </header>
+  <div class="shell">
+    <aside class="sidebar">
+      <h2 class="nav-label">Workspace</h2>
+      <nav aria-label="Workspace">
+        <button data-view="graph" class="nav-item chosen" aria-current="page"><svg class="glyph" aria-hidden="true"><use href="#i-graph"/></svg>Knowledge graph</button>
+        <button data-view="papers" class="nav-item"><svg class="glyph" aria-hidden="true"><use href="#i-library"/></svg>Paper library</button>
+        <button data-view="find" class="nav-item"><svg class="glyph" aria-hidden="true"><use href="#i-search"/></svg>Find a paper</button>
+        <button data-view="agenda" class="nav-item"><svg class="glyph" aria-hidden="true"><use href="#i-agenda"/></svg>Reading agenda</button>
+        <button data-view="reviews" class="nav-item"><svg class="glyph" aria-hidden="true"><use href="#i-review"/></svg>Review queue <b id="review-count" hidden></b></button>
+        <button data-view="activity" class="nav-item"><svg class="glyph" aria-hidden="true"><use href="#i-runs"/></svg>Run history</button>
+      </nav>
+      <div class="watch-header"><h2>Watched topics</h2><button id="add-topic" class="quiet icon" aria-label="Add a topic" title="Add a topic"><svg class="glyph" aria-hidden="true"><use href="#i-plus"/></svg></button></div>
+      <div id="topics"></div>
+    </aside>
+    <main>
+      <header class="page-header">
+        <div class="glass-stage" aria-hidden="true"><canvas id="glass-scene"></canvas></div>
+        <div class="page-intro"><h1 id="title">Knowledge graph</h1><p id="subtitle">Follow the connections between your papers, notes, and publisher updates.</p></div>
+        <div class="header-controls">
+          <div class="actions"><button id="stop" class="stop" hidden>Stop run</button><button id="scan" class="primary"><svg class="glyph" aria-hidden="true"><use href="#i-scan"/></svg>Scan now</button></div>
+          <button id="glass-motion" class="quiet motion-control" type="button" hidden>Play animation</button>
+        </div>
+      </header>
+      <section class="stats" aria-label="Workspace counts">
+        <button class="stat" data-link="papers"><span>Papers in library</span><strong id="paper-total">0</strong></button>
+        <button class="stat" data-link="agenda"><span>On reading agenda</span><strong id="agenda-total">0</strong></button>
+        <button class="stat" data-link="reviews"><span>Open reviews</span><strong id="open-total">0</strong></button>
+        <button class="stat" data-link="updates"><span>Publication updates</span><strong id="notice-total">0</strong></button>
+      </section>
+      <section class="board" id="graph-view" aria-label="Knowledge graph">
+        <div class="graph-panel">
+          <div class="panel-bar"><p id="graph-count"></p><label class="graph-search"><svg class="glyph" aria-hidden="true"><use href="#i-search"/></svg><input id="search" type="search" placeholder="Find in graph" aria-label="Find in graph" autocomplete="off"></label></div>
+          <div class="map" id="map">
+            <canvas id="network-pulses" aria-hidden="true"></canvas>
+            <canvas id="network" aria-label="Interactive research map. Drag a node to reposition it. Use Find in graph or Paper library for keyboard access."></canvas>
+            <div class="graph-empty" id="graph-empty" hidden>Track a topic to start mapping your research.</div>
+            <div id="search-results" class="search-results" hidden></div>
+            <div class="zoom" aria-label="Graph controls">
+              <button class="quiet icon" id="zoom-in" aria-label="Zoom in"><svg class="glyph" aria-hidden="true"><use href="#i-plus"/></svg></button>
+              <button class="quiet icon" id="zoom-out" aria-label="Zoom out"><svg class="glyph" aria-hidden="true"><use href="#i-minus"/></svg></button>
+              <button class="quiet icon" id="zoom-reset" aria-label="Fit graph" title="Fit graph"><svg class="glyph" aria-hidden="true"><use href="#i-fit"/></svg></button>
+            </div>
+          </div>
+          <div class="legend"><span><i class="topic"></i>Topic</span><span><i class="paper"></i>Paper</span><span><i class="note"></i>Note</span><span><i class="notice"></i>Publisher update</span></div>
+        </div>
+        <aside class="inspector" id="inspector" aria-label="Node details"></aside>
+      </section>
+      <section class="listing" id="list-view" hidden aria-live="polite"></section>
+      <section class="listing paper-finder" id="paper-finder" aria-label="Paper search" hidden>
+        <form id="paper-search-form" class="paper-search-form">
+          <label for="paper-query">Paper title or DOI</label>
+          <input id="paper-query" name="q" type="search" placeholder="Enter a title or paste a DOI" minlength="3" maxlength="300" required>
+          <button class="primary" type="submit">Search papers</button>
+        </form>
+        <p id="paper-search-status" role="status"></p>
+        <div id="paper-search-results"></div>
+        <section class="paper-watch-list">
+          <h2>Watched papers</h2>
+          <div id="paper-watches"></div>
+        </section>
+      </section>
+      <section class="activity-bar" aria-label="Agent activity">
+        <span class="status-dot" id="run-dot"></span><div><strong id="run-label">Connecting to agent</strong><p id="run-detail"></p></div><button id="show-runs" class="quiet">Run history<svg class="glyph" aria-hidden="true"><use href="#i-arrow"/></svg></button>
+      </section>
+    </main>
+  </div>
+  <dialog id="topic-dialog">
+    <form id="topic-form">
+      <div class="dialog-title"><h2>Track a topic</h2><button type="button" id="close-dialog" class="quiet icon" aria-label="Close"><svg class="glyph" aria-hidden="true"><use href="#i-close"/></svg></button></div>
+      <label>Topic name<input name="name" placeholder="Hydride superconductivity" required maxlength="70"></label>
+      <label>Search terms<input name="query" placeholder="lutetium hydride superconductivity" required minlength="2" maxlength="140"></label>
+      <label>Publication lookback in days<input name="days" type="number" value="90" min="1" max="730" required></label>
+      <p class="error" id="form-error" role="alert"></p>
+      <button class="primary" type="submit">Track topic</button>
+    </form>
+  </dialog>
+  <div id="toast" role="status" hidden></div>
+  <script type="module" src="/app.js"></script>
+</body>
+</html>

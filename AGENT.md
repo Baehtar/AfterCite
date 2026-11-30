@@ -1,0 +1,7 @@
+# Aftercite agent design
+
+Aftercite enters Research & Study. Its trigger is an imported workspace, a new topic, a manual scan, or a scheduled scan. A run indexes the vault, searches each watched topic, ranks returned titles and metadata, checks publication updates, and resolves notices to exact passages. It classifies passages as relying on the paper, acknowledging the notice in historical context, or requiring review because attribution is uncertain. It commits the reading agenda and review tasks atomically and queries the saved rows for the trace.
+
+The default local classifier uses conservative evidence and acknowledgment rules. The optional model is a user-selected local Ollama installation configured with `AFTERCITE_OLLAMA_MODEL`. It can inspect nearby context and return a single classification. Outputs are validated, and an unsupported historical classification becomes uncertain. A failed model call falls back to the local classifier and appears in the trace.
+
+The app uses Node.js built-in HTTP, fetch and SQLite, with a Canvas graph and Server-Sent Events to refresh the monitor. Topic membership, exact DOI citations, deposited paper references, note links, and official publication updates become graph edges. A source adapter supplies either Crossref or an offline snapshot. Runs log incoming file hashes, selected sources, metadata records, evidence and decisions. This allows review and comparison with a rerun on the same inputs.

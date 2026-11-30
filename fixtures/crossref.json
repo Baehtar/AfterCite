@@ -1,0 +1,21 @@
+{
+  "description": "Curated public Crossref/Nature metadata for the example vault. The offline adapter replays topic discovery and update relations.",
+  "verifiedDate": "2026-11-28",
+  "works": [
+    {"DOI":"10.1038/s41586-023-05742-0","title":["Evidence of near-ambient superconductivity in a N-doped lutetium hydride"],"published":{"date-parts":[[2023,3,8]]},"container-title":["Nature"],"type":"journal-article"},
+    {"DOI":"10.1038/s41586-023-06162-w","title":["Absence of near-ambient superconductivity in LuH2±xNy"],"published":{"date-parts":[[2023,5,11]]},"container-title":["Nature"],"type":"journal-article","subject":["lutetium hydride","superconductivity"],"reference":[{"DOI":"10.1038/s41586-023-05742-0"}]},
+    {"DOI":"10.1038/s41467-023-41777-7","title":["Observation of non-superconducting phase changes in nitrogen doped lutetium hydrides"],"published":{"date-parts":[[2023,9,26]]},"container-title":["Nature Communications"],"type":"journal-article","subject":["lutetium hydride","superconductivity"],"reference":[{"DOI":"10.1038/s41586-023-05742-0"},{"DOI":"10.1038/s41586-023-06162-w"}]},
+    {"DOI":"10.1038/s43246-024-00500-9","title":["Assessing the feasibility of near-ambient conditions superconductivity in the Lu-N-H system"],"published":{"date-parts":[[2024,4,24]]},"container-title":["Communications Materials"],"type":"journal-article","subject":["lutetium hydride","superconductivity"],"reference":[{"DOI":"10.1038/s41586-023-05742-0"},{"DOI":"10.1038/s41586-023-06162-w"}]},
+    {"DOI":"10.1038/s41467-024-51348-z","title":["Molecular hydrogen in the N-doped LuH3 system as a possible path to superconductivity"],"published":{"date-parts":[[2024,8,23]]},"container-title":["Nature Communications"],"type":"journal-article","subject":["lutetium hydride","superconductivity"],"reference":[{"DOI":"10.1038/s41586-023-05742-0"},{"DOI":"10.1038/s41586-023-06162-w"},{"DOI":"10.1038/s41467-023-41777-7"},{"DOI":"10.1038/s43246-024-00500-9"}]}
+  ],
+  "updateRecords": [
+    {"DOI":"10.1038/s41586-023-05742-0","update-to":[
+      {"DOI":"10.1038/s41586-023-05742-0","type":"correction","updated":{"date-parts":[[2023,3,24]]},"source":"retraction-watch"},
+      {"DOI":"10.1038/s41586-023-05742-0","type":"expression_of_concern","updated":{"date-parts":[[2023,9,1]]},"source":"retraction-watch"}
+    ]},
+    {"DOI":"10.1038/s41586-023-06774-2","update-to":[
+      {"DOI":"10.1038/s41586-023-05742-0","type":"retraction","updated":{"date-parts":[[2023,11,7]]},"source":"retraction-watch"},
+      {"DOI":"10.1038/s41586-023-05742-0","type":"retraction","updated":{"date-parts":[[2023,11,7]]},"source":"publisher"}
+    ]}
+  ]
+}
